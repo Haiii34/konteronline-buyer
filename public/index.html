@@ -49,8 +49,7 @@ body.hasbar .wrap{padding-bottom:350px}
 .card[hidden]{display:none}
 .card.sel{border-color:var(--blue)}
 .tab{position:absolute;left:0;top:0;background:var(--blue);color:#fff;font-weight:600;font-size:12px;padding:7px 16px 7px 12px;border-radius:0 0 16px 0;max-width:72%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.radio{position:absolute;right:10px;top:9px;width:24px;height:24px;border:2px solid #9aa3b8;border-radius:50%;display:grid;place-items:center;font-size:13px;color:#fff;font-weight:700;transition:background .15s}
-.radio.on{background:var(--blue);border-color:var(--blue)}
+.radio{position:absolute;right:8px;top:7px;width:30px;height:30px;border:0;border-radius:50%;background:var(--soft);color:var(--blue);display:flex;align-items:center;justify-content:center;padding:0}
 .rib{display:none;position:absolute;right:0;top:40px;background:linear-gradient(90deg,#d9480f,#f59e0b);color:#fff;font-size:10px;font-weight:700;padding:4px 10px 4px 16px;clip-path:polygon(0 0,100% 0,100% 100%,0 100%,8px 50%)}
 .card.pop .main{margin-top:22px}
 .card.pop .rib{display:block}
@@ -202,27 +201,59 @@ const rdy = d => cap(d) > 0;
 const lbl = d => isM(d) ? "[Manual] " + d.nama : d.kode + " (" + d.nama + ")";
 const stokTxt = d => !rdy(d) ? "Stok habis" : isM(d) ? "Ready" : d.slot + " slot";
 const cards = new Map();
-// Bagikan paket ke buyer (menu share HP; kalau tidak ada, buka WhatsApp pilih kontak)
+// Bagikan paket sebagai GAMBAR (menu share HP; kalau tidak bisa, gambar diunduh)
 const SHARE_LINK = location.origin + "/";
+function rr(c, x, y, w, h, r){ c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
+async function kartuGambar(d){
+  try{ await document.fonts.ready; }catch(e){}
+  const S = 2, W = 720, hrg = d.hb != null ? d.hb : d.harga, ma = ((isM(d) && d.ket ? d.ket.replace(/^masa aktif[:\s]*/i, "") : "") || "28-30 hari");
+  const ar = d.a || [], rows = Math.ceil(ar.length / 2), H = 150 + 190 + (rows ? rows * 112 + 24 : 0) + 100 + 70;
+  const cv = document.createElement("canvas"); cv.width = W * S; cv.height = H * S;
+  const c = cv.getContext("2d"); c.scale(S, S);
+  const F = (w, z) => w + " " + z + "px Poppins, system-ui, sans-serif";
+  c.fillStyle = "#f3f5fa"; c.fillRect(0, 0, W, H);
+  c.fillStyle = "#0a35c2"; c.fillRect(0, 0, W, 110);
+  const lg = document.querySelector(".logo");
+  try{ if(lg && lg.naturalWidth){ const lh = 62, lw = lh * lg.naturalWidth / lg.naturalHeight; c.drawImage(lg, 36, 24, lw, lh); } }catch(e){}
+  c.fillStyle = "#fff"; c.textAlign = "right"; c.font = F(600, 22); c.fillText("Paket Akrab XL & Axis", W - 36, 68); c.textAlign = "left";
+  rr(c, 24, 134, W - 48, H - 134 - 24, 26); c.fillStyle = "#fff"; c.fill(); c.lineWidth = 2; c.strokeStyle = "#e2e7f1"; c.stroke();
+  let y = 200;
+  c.fillStyle = "#6b7694"; c.font = F(600, 22); c.fillText("Paket Akrab", 56, y);
+  c.fillStyle = "#0b2a8f"; c.font = F(700, 54); c.fillText(d.nama, 56, y + 62);
+  c.fillStyle = "#0a35c2"; c.font = F(700, 46); c.fillText(hrg ? fmt(hrg) : "", 56, y + 128);
+  c.fillStyle = "#e6f6ee"; rr(c, W - 56 - 130, y - 28, 130, 44, 22); c.fill(); c.fillStyle = "#00875f"; c.font = F(700, 22); c.textAlign = "center"; c.fillText("Ready", W - 56 - 65, y + 3); c.textAlign = "left";
+  y += 170;
+  ar.forEach((v, i) => {
+    const bx = 56 + (i % 2) * ((W - 112 + 16) / 2), by = y + Math.floor(i / 2) * 112, bw = (W - 112 - 16) / 2;
+    rr(c, bx, by, bw, 96, 18); c.fillStyle = "#f1f4fb"; c.fill();
+    c.fillStyle = "#6b7694"; c.font = F(600, 18); c.textAlign = "center"; c.fillText("AREA " + (i + 1), bx + bw / 2, by + 36);
+    c.fillStyle = "#14224d"; c.font = F(700, 32); c.fillText(v, bx + bw / 2, by + 76); c.textAlign = "left";
+  });
+  y += rows ? rows * 112 + 24 : 0;
+  c.fillStyle = "#14224d"; c.font = F(600, 24); c.fillText("Masa aktif " + ma, 56, y + 24);
+  c.fillStyle = "#6b7694"; c.font = F(500, 20); c.fillText(location.host, 56, y + 64);
+  return new Promise(res => cv.toBlob(res, "image/png"));
+}
 async function share(d){
-  const hrg = d.hb != null ? d.hb : d.harga;
-  const t = ["*Paket Akrab " + d.nama + "* (XL/Axis)", hrg ? "Harga: " + fmt(hrg) : "", d.a.length ? d.a.map((v, i) => "Area " + (i + 1) + ": " + v).join("\n") : "",
-    "Masa aktif: " + ((isM(d) && d.ket ? d.ket.replace(/^masa aktif[:\s]*/i, "") : "") || "28-30 hari"), "Stok: Ready", SHARE_LINK ? "\nLihat stok & pesan: " + SHARE_LINK : ""].filter(Boolean).join("\n");
-  try{ if(navigator.share){ await navigator.share({ title: "Paket Akrab " + d.nama, text: t }); return; } }catch(e){ if(e && e.name === "AbortError") return; }
-  const u = "https://wa.me/?text=" + encodeURIComponent(t);
-  if(!window.open(u, "_blank")) location.href = u;
+  try{
+    const blob = await kartuGambar(d); if(!blob) throw 0;
+    const f = new File([blob], "paket-" + d.nama.toLowerCase().replace(/[^a-z0-9]+/g, "-") + ".png", { type: "image/png" });
+    if(navigator.canShare && navigator.canShare({ files: [f] })){ try{ await navigator.share({ files: [f], title: "Paket Akrab " + d.nama }); }catch(e){ if(!e || e.name !== "AbortError") throw e; } return; }
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    toast("Gambar disimpan, tinggal kirim lewat WhatsApp");
+  }catch(e){ toast("Gagal membuat gambar"); }
 }
 let curSheet = null;
 let sig = "";
 function makeCard(d){
   const ok = rdy(d), el = document.createElement("div");
   el.className = "card " + (ok ? "ready" : "habis") + (ok && !isM(d) && POPULER.includes(d.kode) ? " pop" : "");
-  el.innerHTML = `<span class="tab">${esc(d.nama)}</span><span class="radio" aria-hidden="true"></span><span class="rib">Paling Dicari!</span>
+  el.innerHTML = `<span class="tab">${esc(d.nama)}</span><button class="radio" aria-label="Bagikan ${esc(d.nama)} sebagai gambar">${SHARE}</button><span class="rib">Paling Dicari!</span>
     <div class="main"><span class="mk"></span><div><div class="kd">${isM(d) ? "Paket Akrab" : esc(d.kode)}</div><div class="nm">${esc(d.nama)}</div></div></div>
     <div class="slot${ok ? "" : " no"}"><i></i>${stokTxt(d)}</div>
-    <div class="pf"><span class="pr">${rp(d.harga)}</span><span class="pfr">${ok ? `<button class="shr" aria-label="Bagikan ${esc(d.nama)}">${SHARE}</button>` : ""}${d.a.length ? `<button class="chev" aria-label="Detail kuota ${esc(d.nama)}">Detail ${CHEVR}</button>` : ""}</span></div>
+    <div class="pf"><span class="pr">${rp(d.harga)}</span>${d.a.length ? `<button class="chev" aria-label="Detail kuota ${esc(d.nama)}">Detail ${CHEVR}</button>` : ""}</div>
     <div class="qty"><button class="add">Pesan</button><div class="qc"><button class="mn" aria-label="Kurangi">−</button><span class="qn"></span><button class="pl" aria-label="Tambah">+</button></div></div>`;
-  const sh = el.querySelector(".shr");
+  const sh = el.querySelector(".radio");
   if(sh) sh.onclick = e => { e.stopPropagation(); share(d); };
   const cv = el.querySelector(".chev");
   if(cv) cv.onclick = () => openSheet(d);
@@ -339,10 +370,8 @@ $("#sxs").innerHTML = SHARE; $("#sxs").onclick = () => { if(curSheet) share(curS
 document.addEventListener("keydown", e => { if(e.key === "Escape") closeSheet(); });
 function updateCard(d){
   const el = cards.get(d.kode); if(!el) return;
-  const q = count(d.kode), rd = el.querySelector(".radio");
+  const q = count(d.kode);
   el.classList.toggle("sel", q > 0);
-  rd.classList.toggle("on", q > 0);
-  rd.textContent = q ? "✓" : "";
   el.querySelector(".qty").classList.toggle("has", q > 0);
   el.querySelector(".qn").textContent = q + " paket";
 }
